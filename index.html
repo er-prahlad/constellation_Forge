@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constellation Forge</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --fg: #e8e4dd;
+    --muted: #5a5650;
+    --accent: #e8a840;
+    --accent2: #f05e3b;
+    --card: rgba(18, 18, 26, 0.85);
+    --border: rgba(232, 168, 64, 0.15);
+    --glow: rgba(232, 168, 64, 0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Space Grotesk', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    cursor: crosshair;
+  }
+
+  canvas#main {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+  }
+
+  /* Atmospheric background layers */
+  .atmosphere {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 80%, rgba(240, 94, 59, 0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 70% 50% at 80% 20%, rgba(232, 168, 64, 0.05) 0%, transparent 60%),
+      radial-gradient(ellipse 100% 100% at 50% 50%, rgba(10, 10, 15, 1) 0%, rgba(15, 12, 20, 1) 100%);
+  }
+
+  /* Top bar */
+  .topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 28px;
+    background: linear-gradient(to bottom, rgba(10,10,15,0.9) 0%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .topbar > * { pointer-events: auto; }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.3rem;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-dot {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--glow), 0 0 30px rgba(232,168,64,0.2);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.7; }
+  }
+
+  .stats {
+    display: flex;
+    gap: 24px;
+    font-size: 0.78rem;
+    font-weight: 300;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .stats span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .stats .val {
+    color: var(--fg);
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+
+  /* Side panel */
+  .panel {
+    position: fixed;
+    top: 50%;
+    right: 20px;
+    transform: translateY(-50%);
+    z-index: 10;
+    width: 220px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    transition: opacity 0.4s, transform 0.4s;
+  }
+
+  .panel.hidden {
+    opacity: 0;
+    transform: translateY(-50%) translateX(30px);
+    pointer-events: none;
+  }
+
+  .panel-title {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .control-label {
+    font-size: 0.75rem;
+    color: var(--fg);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .control-label .cv {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.72rem;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 4px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--glow);
+    cursor: grab;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--glow);
+    border: none;
+    cursor: grab;
+  }
+
+  /* Theme buttons */
+  .theme-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .theme-btn {
+    flex: 1;
+    height: 28px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+
+  .theme-btn:hover { transform: scale(1.08); }
+  .theme-btn.active { border-color: var(--fg); }
+
+  .theme-btn.t-amber { background: linear-gradient(135deg, #e8a840, #f05e3b); }
+  .theme-btn.t-cyan { background: linear-gradient(135deg, #40e8d0, #3b8ff0); }
+  .theme-btn.t-rose { background: linear-gradient(135deg, #f04080, #e840d0); }
+  .theme-btn.t-lime { background: linear-gradient(135deg, #a8e840, #40f070); }
+
+  /* Action buttons */
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 8px 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fg);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .btn:hover {
+    background: rgba(232, 168, 64, 0.1);
+    border-color: var(--accent);
+  }
+
+  .btn.danger:hover {
+    background: rgba(240, 94, 59, 0.1);
+    border-color: var(--accent2);
+  }
+
+  /* Toggle panel button */
+  .toggle-panel {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 11;
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    backdrop-filter: blur(12px);
+    color: var(--fg);
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, transform 0.15s;
+  }
+
+  .toggle-panel:hover {
+    background: rgba(232, 168, 64, 0.15);
+    transform: scale(1.08);
+  }
+
+  /* Hint overlay */
+  .hint {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: opacity 0.6s;
+    pointer-events: none;
+  }
+
+  .hint.fade { opacity: 0; }
+
+  .hint kbd {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.7rem;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    z-index: 20;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 0.8rem;
+    color: var(--fg);
+    backdrop-filter: blur(12px);
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    .panel {
+      top: auto;
+      bottom: 80px;
+      right: 10px;
+      left: 10px;
+      width: auto;
+      transform: none;
+      flex-direction: row;
+      flex-wrap: wrap;
+      padding: 14px;
+      gap: 10px;
+    }
+    .panel.hidden {
+      transform: translateY(20px);
+    }
+    .panel-title { width: 100%; }
+    .control-group { flex: 1; min-width: 120px; }
+    .stats { gap: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="atmosphere"></div>
+<canvas id="main"></canvas>
+
+<!-- Top bar -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Constellation Forge
+  </div>
+  <div class="stats">
+    <span>Nodes <span class="val" id="stat-nodes">0</span></span>
+    <span>Links <span class="val" id="stat-links">0</span></span>
+    <span>FPS <span class="val" id="stat-fps">60</span></span>
+  </div>
+</header>
+
+<!-- Side panel -->
+<aside class="panel" id="panel">
+  <div class="panel-title">Controls</div>
+
+  <div class="control-group">
+    <div class="control-label">Link Distance <span class="cv" id="cv-dist">160</span></div>
+    <input type="range" id="ctrl-dist" min="60" max="300" value="160">
+  </div>
+
+  <div class="control-group">
+    <div class="control-label">Node Size <span class="cv" id="cv-size">3</span></div>
+    <input type="range" id="ctrl-size" min="1" max="8" value="3" step="0.5">
+  </div>
+
+  <div class="control-group">
+    <div class="control-label">Drift Speed <span class="cv" id="cv-speed">0.3</span></div>
+    <input type="range" id="ctrl-speed" min="0" max="1.5" value="0.3" step="0.05">
+  </div>
+
+  <div class="control-group">
+    <div class="control-label">Spawn Rate <span class="cv" id="cv-rate">3</span></div>
+    <input type="range" id="ctrl-rate" min="1" max="8" value="3">
+  </div>
+
+  <div class="panel-title" style="margin-top:4px;">Theme</div>
+  <div class="theme-row">
+    <button class="theme-btn t-amber active" data-theme="amber" aria-label="Amber theme"></button>
+    <button class="theme-btn t-cyan" data-theme="cyan" aria-label="Cyan theme"></button>
+    <button class="theme-btn t-rose" data-theme="rose" aria-label="Rose theme"></button>
+    <button class="theme-btn t-lime" data-theme="lime" aria-label="Lime theme"></button>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="btn-scatter" aria-label="Scatter nodes"><i class="fa-solid fa-burst"></i> Scatter</button>
+    <button class="btn danger" id="btn-clear" aria-label="Clear all"><i class="fa-solid fa-trash-can"></i> Clear</button>
+  </div>
+</aside>
+
+<button class="toggle-panel" id="toggle-panel" aria-label="Toggle controls panel">
+  <i class="fa-solid fa-sliders"></i>
+</button>
+
+<div class="hint" id="hint">
+  <kbd>Click + Drag</kbd> to forge constellations &nbsp;|&nbsp; <kbd>Scroll</kbd> to adjust link distance
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Canvas Setup ───
+const canvas = document.getElementById('main');
+const ctx = canvas.getContext('2d');
+let W, H, dpr;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ─── Theme Definitions ───
+const themes = {
+  amber: { primary: [232, 168, 64], secondary: [240, 94, 59], bg: 'rgba(10,10,15,0.12)' },
+  cyan:  { primary: [64, 232, 208], secondary: [59, 143, 240], bg: 'rgba(8,14,18,0.12)' },
+  rose:  { primary: [240, 64, 128], secondary: [232, 64, 208], bg: 'rgba(15,8,14,0.12)' },
+  lime:  { primary: [168, 232, 64], secondary: [64, 240, 112], bg: 'rgba(10,14,8,0.12)' }
+};
+let currentTheme = 'amber';
+
+function rgb(arr, a) {
+  return `rgba(${arr[0]},${arr[1]},${arr[2]},${a})`;
+}
+
+// ─── State ───
+let nodes = [];
+let ambientParticles = [];
+let mouseDown = false;
+let mouseX = 0, mouseY = 0;
+let linkDist = 160;
+let nodeSize = 3;
+let driftSpeed = 0.3;
+let spawnRate = 3;
+let frameCount = 0;
+let lastFpsTime = performance.now();
+let fps = 60;
+
+// ─── Ambient Background Particles ───
+function initAmbient() {
+  ambientParticles = [];
+  const count = Math.floor((W * H) / 8000);
+  for (let i = 0; i < count; i++) {
+    ambientParticles.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.2 + 0.3,
+      alpha: Math.random() * 0.3 + 0.05,
+      vx: (Math.random() - 0.5) * 0.15,
+      vy: (Math.random() - 0.5) * 0.15,
+      twinkleSpeed: Math.random() * 0.02 + 0.005,
+      twinklePhase: Math.random() * Math.PI * 2
+    });
+  }
+}
+initAmbient();
+
+// ─── Node Class ───
+function createNode(x, y) {
+  const theme = themes[currentTheme];
+  const t = Math.random();
+  const color = t < 0.7
+    ? theme.primary.map((c, i) => c + (theme.secondary[i] - c) * t / 0.7)
+    : theme.secondary;
+  return {
+    x, y,
+    vx: (Math.random() - 0.5) * driftSpeed,
+    vy: (Math.random() - 0.5) * driftSpeed,
+    r: nodeSize * (0.6 + Math.random() * 0.8),
+    color,
+    life: 1,
+    born: performance.now(),
+    pulsePhase: Math.random() * Math.PI * 2
+  };
+}
+
+// ─── Mouse Handling ───
+canvas.addEventListener('mousedown', (e) => {
+  mouseDown = true;
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+  spawnBurst(mouseX, mouseY);
+  hideHint();
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+});
+
+canvas.addEventListener('mouseup', () => { mouseDown = false; });
+canvas.addEventListener('mouseleave', () => { mouseDown = false; });
+
+// Touch support
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  mouseDown = true;
+  const t = e.touches[0];
+  mouseX = t.clientX;
+  mouseY = t.clientY;
+  spawnBurst(mouseX, mouseY);
+  hideHint();
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  const t = e.touches[0];
+  mouseX = t.clientX;
+  mouseY = t.clientY;
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { mouseDown = false; });
+
+// Scroll to adjust link distance
+window.addEventListener('wheel', (e) => {
+  const delta = e.deltaY > 0 ? -8 : 8;
+  linkDist = Math.max(60, Math.min(300, linkDist + delta));
+  document.getElementById('ctrl-dist').value = linkDist;
+  document.getElementById('cv-dist').textContent = Math.round(linkDist);
+}, { passive: true });
+
+function spawnBurst(x, y) {
+  for (let i = 0; i < spawnRate; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.random() * 20;
+    nodes.push(createNode(x + Math.cos(angle) * dist, y + Math.sin(angle) * dist));
+  }
+  // Cap at 500 nodes
+  if (nodes.length > 500) nodes.splice(0, nodes.length - 500);
+}
+
+// ─── Controls ───
+document.getElementById('ctrl-dist').addEventListener('input', (e) => {
+  linkDist = parseFloat(e.target.value);
+  document.getElementById('cv-dist').textContent = Math.round(linkDist);
+});
+
+document.getElementById('ctrl-size').addEventListener('input', (e) => {
+  nodeSize = parseFloat(e.target.value);
+  document.getElementById('cv-size').textContent = nodeSize;
+});
+
+document.getElementById('ctrl-speed').addEventListener('input', (e) => {
+  driftSpeed = parseFloat(e.target.value);
+  document.getElementById('cv-speed').textContent = driftSpeed;
+  // Update existing nodes' velocities
+  nodes.forEach(n => {
+    n.vx = (Math.random() - 0.5) * driftSpeed * 2;
+    n.vy = (Math.random() - 0.5) * driftSpeed * 2;
+  });
+});
+
+document.getElementById('ctrl-rate').addEventListener('input', (e) => {
+  spawnRate = parseInt(e.target.value);
+  document.getElementById('cv-rate').textContent = spawnRate;
+});
+
+// Theme buttons
+document.querySelectorAll('.theme-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTheme = btn.dataset.theme;
+    // Recolor existing nodes
+    const theme = themes[currentTheme];
+    nodes.forEach(n => {
+      const t = Math.random();
+      n.color = t < 0.7
+        ? theme.primary.map((c, i) => c + (theme.secondary[i] - c) * t / 0.7)
+        : [...theme.secondary];
+    });
+    showToast(`Theme switched to ${currentTheme}`);
+  });
+});
+
+// Scatter button
+document.getElementById('btn-scatter').addEventListener('click', () => {
+  nodes.forEach(n => {
+    n.vx = (Math.random() - 0.5) * 4;
+    n.vy = (Math.random() - 0.5) * 4;
+  });
+  showToast('Nodes scattered');
+});
+
+// Clear button
+document.getElementById('btn-clear').addEventListener('click', () => {
+  nodes = [];
+  showToast('Canvas cleared');
+});
+
+// Toggle panel
+document.getElementById('toggle-panel').addEventListener('click', () => {
+  document.getElementById('panel').classList.toggle('hidden');
+});
+
+// ─── Hint ───
+let hintHidden = false;
+function hideHint() {
+  if (!hintHidden) {
+    hintHidden = true;
+    document.getElementById('hint').classList.add('fade');
+  }
+}
+
+// ─── Toast ───
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+// ─── Draw ───
+function drawAmbient(time) {
+  ambientParticles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0) p.x = W;
+    if (p.x > W) p.x = 0;
+    if (p.y < 0) p.y = H;
+    if (p.y > H) p.y = 0;
+
+    const twinkle = 0.5 + 0.5 * Math.sin(time * p.twinkleSpeed + p.twinklePhase);
+    const alpha = p.alpha * twinkle;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = rgb([200, 195, 185], alpha);
+    ctx.fill();
+  });
+}
+
+function drawLinks(time) {
+  let linkCount = 0;
+  const theme = themes[currentTheme];
+  const maxDist = linkDist;
+  const maxDistSq = maxDist * maxDist;
+
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const dx = nodes[i].x - nodes[j].x;
+      const dy = nodes[i].y - nodes[j].y;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < maxDistSq) {
+        const dist = Math.sqrt(distSq);
+        const alpha = (1 - dist / maxDist) * 0.45;
+        linkCount++;
+
+        // Blend colors of connected nodes
+        const cA = nodes[i].color;
+        const cB = nodes[j].color;
+        const mix = [
+          (cA[0] + cB[0]) / 2,
+          (cA[1] + cB[1]) / 2,
+          (cA[2] + cB[2]) / 2
+        ];
+
+        ctx.beginPath();
+        ctx.moveTo(nodes[i].x, nodes[i].y);
+        ctx.lineTo(nodes[j].x, nodes[j].y);
+        ctx.strokeStyle = rgb(mix, alpha);
+        ctx.lineWidth = Math.max(0.3, (1 - dist / maxDist) * 1.5);
+        ctx.stroke();
+      }
+    }
+  }
+  return linkCount;
+}
+
+function drawNodes(time) {
+  const now = performance.now();
+
+  nodes.forEach(n => {
+    // Age-in animation
+    const age = (now - n.born) / 400;
+    const scale = Math.min(1, age);
+    const pulse = 1 + 0.15 * Math.sin(time * 0.003 + n.pulsePhase);
+    const r = Math.max(0.5, n.r * scale * pulse);
+
+    // Glow
+    const gradient = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, r * 6);
+    gradient.addColorStop(0, rgb(n.color, 0.3 * scale));
+    gradient.addColorStop(0.5, rgb(n.color, 0.06 * scale));
+    gradient.addColorStop(1, rgb(n.color, 0));
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r * 6, 0, Math.PI * 2);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    // Core
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = rgb(n.color, 0.9 * scale);
+    ctx.fill();
+
+    // Bright center
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r * 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = rgb([255, 255, 255], 0.7 * scale);
+    ctx.fill();
+  });
+}
+
+function updateNodes() {
+  const now = performance.now();
+  nodes.forEach(n => {
+    // Slow down scatter velocity back to drift speed
+    const speed = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
+    if (speed > driftSpeed * 1.5) {
+      const damp = 0.995;
+      n.vx *= damp;
+      n.vy *= damp;
+    }
+
+    n.x += n.vx;
+    n.y += n.vy;
+
+    // Soft boundary wrap with margin
+    const margin = 50;
+    if (n.x < -margin) n.x = W + margin;
+    if (n.x > W + margin) n.x = -margin;
+    if (n.y < -margin) n.y = H + margin;
+    if (n.y > H + margin) n.y = -margin;
+  });
+
+  // Continuous spawn while mouse held
+  if (mouseDown) {
+    spawnBurst(mouseX, mouseY);
+  }
+}
+
+// ─── Mouse proximity glow ───
+function drawMouseGlow() {
+  const theme = themes[currentTheme];
+  const c = theme.primary;
+  const gradient = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, 120);
+  gradient.addColorStop(0, rgb(c, 0.06));
+  gradient.addColorStop(0.5, rgb(c, 0.015));
+  gradient.addColorStop(1, rgb(c, 0));
+  ctx.beginPath();
+  ctx.arc(mouseX, mouseY, 120, 0, Math.PI * 2);
+  ctx.fillStyle = gradient;
+  ctx.fill();
+}
+
+// ─── Main Loop ───
+function loop(time) {
+  // Clear with fade trail
+  const theme = themes[currentTheme];
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  drawAmbient(time);
+  drawMouseGlow();
+  updateNodes();
+  const linkCount = drawLinks(time);
+  drawNodes(time);
+
+  // Update stats
+  frameCount++;
+  const now = performance.now();
+  if (now - lastFpsTime > 500) {
+    fps = Math.round(frameCount / ((now - lastFpsTime) / 1000));
+    frameCount = 0;
+    lastFpsTime = now;
+    document.getElementById('stat-fps').textContent = fps;
+  }
+  document.getElementById('stat-nodes').textContent = nodes.length;
+  document.getElementById('stat-links').textContent = linkCount;
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+
+// ─── Keyboard shortcut: Space to scatter, C to clear ───
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    document.getElementById('btn-scatter').click();
+  }
+  if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) {
+    document.getElementById('btn-clear').click();
+  }
+  if (e.code === 'KeyH') {
+    document.getElementById('panel').classList.toggle('hidden');
+  }
+});
+</script>
+</body>
+</html>
